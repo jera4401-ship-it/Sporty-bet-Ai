@@ -14,7 +14,7 @@ uploaded_file = st.file_uploader("Upload SportyBet screenshot", type=["png", "jp
 
 if uploaded_file:
     image = Image.open(uploaded_file)
-    st.image(image, use_container_width=True)
+    st.image(image, width="stretch")
 
     if st.button("Get Top Picks"):
         with st.spinner("Detecting market and analyzing..."):
@@ -38,20 +38,26 @@ if uploaded_file:
               ]
             }
             """
-           try:
+            try:
                 image = image.convert("RGB")
                 response = client.models.generate_content(
-                    model="gemini-2.5-flash",
+                    model="gemini-3.5-flash-lite",
                     contents=[image, prompt],
-                    config=types.GenerateContentConfig(response_mime_type="application/json"),
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json"
+                    ),
                 )
-                raw = response.text.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+                raw = (
+                    response.text.strip()
+                    .removeprefix("```json")
+                    .removeprefix("```")
+                    .removesuffix("```")
+                    .strip()
+                )
                 data = json.loads(raw)
             except Exception as e:
                 st.error(f"API Error: {e}")
                 st.stop()
-            )
-            data = json.loads(response.text)
 
             valid = [m for m in data.get("matches", []) if m.get("odds") is not None]
             valid.sort(key=lambda x: float(x["odds"]))
@@ -63,6 +69,12 @@ if uploaded_file:
 
             for i, item in enumerate(top, 1):
                 odd = float(item["odds"])
+                prob = (1 / odd) * 100
+                st.markdown(
+                    f"**{i}. {item['match']}** → **{item['winner']}** (`{odd:.2f}` | ~{prob:.0f}%)"
+                )
+                if item.get("reason"):
+                    st.caption(f"↳ {item['reason']}")
                 prob = (1 / odd) * 100
                 st.markdown(f"**{i}. {item['match']}** → **{item['winner']}** (`{odd:.2f}` | ~{prob:.0f}%)")
                 if item.get("reason"):
