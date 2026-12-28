@@ -38,10 +38,18 @@ if uploaded_file:
               ]
             }
             """
-            response = client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=[image, prompt],
-                config=types.GenerateContentConfig(response_mime_type="application/json"),
+           try:
+                image = image.convert("RGB")
+                response = client.models.generate_content(
+                    model="gemini-2.5-flash",
+                    contents=[image, prompt],
+                    config=types.GenerateContentConfig(response_mime_type="application/json"),
+                )
+                raw = response.text.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+                data = json.loads(raw)
+            except Exception as e:
+                st.error(f"API Error: {e}")
+                st.stop()
             )
             data = json.loads(response.text)
 
