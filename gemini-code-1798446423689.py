@@ -9,7 +9,8 @@ st.title("SportyBet Virtuals Picker")
 
 client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 
-num_picks = st.slider("Top games to pick:", min_value=3, max_value=5, value=3)
+# Default is now set to 2 (still lets you slide up to 5 if you want)
+num_picks = st.slider("Top games to pick:", min_value=2, max_value=5, value=2)
 uploaded_file = st.file_uploader("Upload SportyBet screenshot", type=["png", "jpg", "jpeg"])
 
 if uploaded_file:
@@ -73,6 +74,8 @@ if uploaded_file:
                 st.markdown(
                     f"**{i}. {item['match']}** → **{item['winner']}** (`{odd:.2f}` | ~{prob:.0f}%)"
                 )
+                if item.get("reason"):
+                    st.caption(f"↳ {item['reason']}")
                 if item.get("reason"):
                     st.caption(f"↳ {item['reason']}")
                 prob = (1 / odd) * 100
