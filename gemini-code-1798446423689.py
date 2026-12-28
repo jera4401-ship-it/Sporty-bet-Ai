@@ -9,8 +9,9 @@ st.title("SportyBet Virtuals Picker")
 
 client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 
-# Default is now set to 2 (still lets you slide up to 5 if you want)
-num_picks = st.slider("Top games to pick:", min_value=2, max_value=5, value=2)
+num_picks = st.slider("Top games to pick:", min_value=1, max_value=5, value=2)
+max_odds = st.slider("Max allowed odds (skips risky games):", min_value=1.15, max_value=2.50, value=1.55, step=0.05)
+
 uploaded_file = st.file_uploader("Upload SportyBet screenshot", type=["png", "jpg", "jpeg"])
 
 if uploaded_file:
@@ -60,7 +61,10 @@ if uploaded_file:
                 st.error(f"API Error: {e}")
                 st.stop()
 
-            valid = [m for m in data.get("matches", []) if m.get("odds") is not None]
+            valid = [
+                m for m in data.get("matches", [])
+                if m.get("odds") is not None and float(m["odds"]) <= max_odds
+            ]
             valid.sort(key=lambda x: float(x["odds"]))
             top = valid[:num_picks]
 
@@ -68,17 +72,24 @@ if uploaded_file:
             if data.get("market_summary"):
                 st.caption(data["market_summary"])
 
-            for i, item in enumerate(top, 1):
-                odd = float(item["odds"])
-                prob = (1 / odd) * 100
-                st.markdown(
-                    f"**{i}. {item['match']}** → **{item['winner']}** (`{odd:.2f}` | ~{prob:.0f}%)"
+            if not top:
+                st.warning(f"No safe games under {max_odds:.2f} odds in this round. Skip and upload the next round.")
+            else:
+                combined_prob = 1.0
+                combined_odds = 1.0
+                for i, item in enumerate(top, 1):
+                    odd = float(item["odds"])
+                    prob = 1 / odd
+                    combined_prob *= prob
+                    combined_odds *= odd
+                    st.markdown(
+                        f"**{i}. {item['match']}** → **{item['winner']}** (`{odd:.2f}` | ~{prob*100:.0f}%)"
+                    )
+                    if item.get("reason"):
+                        st.caption(f"↳ {item['reason']}")
+
+                st.info(
+                    f"**Combined Odds:** `{combined_odds:.2f}` | **Est. Slip Probability:** ~{combined_prob*100:.0f}%"
                 )
-                if item.get("reason"):
-                    st.caption(f"↳ {item['reason']}")
-                if item.get("reason"):
-                    st.caption(f"↳ {item['reason']}")
-                prob = (1 / odd) * 100
-                st.markdown(f"**{i}. {item['match']}** → **{item['winner']}** (`{odd:.2f}` | ~{prob:.0f}%)")
-                if item.get("reason"):
-                    st.caption(f"↳ {item['reason']}")
+                if len(top) < num_picks:
+                    st.caption(f"Only {len(top)} game(s) met your max odds limit of {max_odds:.2f}.")
